@@ -1,6 +1,8 @@
 plugins {
 	id 'com.diffplug.spotless' version "8.9.0"
 	id 'java'
+	id 'jacoco'
+	id 'org.sonarqube' version "7.6.0.18749"
 	id 'org.springframework.boot' version '4.1.0'
 	id 'io.spring.dependency-management' version '1.1.7'
 }
@@ -28,6 +30,14 @@ spotless {
 	}
 }
 
+sonar {
+	properties {
+		property 'sonar.projectKey', 'cashcard'
+		property 'sonar.projectName', 'Cashcard'
+		property 'sonar.coverage.jacoco.xmlReportPaths', layout.buildDirectory.file('reports/jacoco/test/jacocoTestReport.xml').get().asFile.absolutePath
+	}
+}
+
 repositories {
 	mavenCentral()
 }
@@ -42,12 +52,21 @@ dependencies {
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
-tasks.named('test', Test) {
-	useJUnitPlatform()
+tasks.named('sonar') {
+	dependsOn(tasks.named('jacocoTestReport'))
 }
 
-// This section causes useful test output to go to the terminal.
-test {
+tasks.named('jacocoTestReport', JacocoReport) {
+	dependsOn(tasks.named('test'))
+	reports {
+		xml.required = true
+		html.required = true
+	}
+}
+
+tasks.named('test', Test) {
+	useJUnitPlatform()
+
 	testLogging {
 		events "passed", "skipped", "failed" //, "standardOut", "standardError"
 
@@ -59,4 +78,6 @@ test {
 		// Change to `true` for more verbose test output
 		showStandardStreams = false
 	}
+
+	finalizedBy(tasks.named('jacocoTestReport'))
 }
