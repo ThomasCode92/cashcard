@@ -9,6 +9,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import java.security.Principal;
+
 @RestController
 @RequestMapping("/cashcards")
 class CashCardController {
@@ -20,17 +22,20 @@ class CashCardController {
     }
 
     @GetMapping("/{requestedId}")
-    ResponseEntity<CashCard> findById(@PathVariable Long requestedId) {
-        return cashCardRepository
-                .findById(requestedId)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+    ResponseEntity<CashCard> findById(@PathVariable Long requestedId, Principal principal) {
+        var cashCard = cashCardRepository.findByIdAndOwner(requestedId, principal.getName());
+        if (cashCard == null) return ResponseEntity.notFound().build();
+        return ResponseEntity.ok(cashCard);
     }
 
-    @PostMapping("/")
+    @PostMapping()
     ResponseEntity<Void> create(
-            @RequestBody CashCard newCashCardRequest, UriComponentsBuilder ucb) {
-        var savedCashCard = cashCardRepository.save(newCashCardRequest);
+            @RequestBody CashCard newCashCardRequest,
+            UriComponentsBuilder ucb,
+            Principal principal) {
+        var cashCardWithOwner =
+                new CashCard(null, newCashCardRequest.amount(), principal.getName());
+        var savedCashCard = cashCardRepository.save(cashCardWithOwner);
         var locationOfNewCashCard =
                 ucb.path("/cashcards/{id}").buildAndExpand(savedCashCard.id()).toUri();
 
@@ -38,11 +43,13 @@ class CashCardController {
     }
 
     @GetMapping()
-    ResponseEntity<Iterable<CashCard>> findAll(Pageable pageable) {
-        var page = cashCardRepository.findAll(PageRequest.of(
-                pageable.getPageNumber(),
-                pageable.getPageSize(),
-                pageable.getSortOr(Sort.by(ASC, "amount"))));
+    ResponseEntity<Iterable<CashCard>> findAll(Pageable pageable, Principal principal) {
+        var page = cashCardRepository.findByOwner(
+                principal.getName(),
+                PageRequest.of(
+                        pageable.getPageNumber(),
+                        pageable.getPageSize(),
+                        pageable.getSortOr(Sort.by(ASC, "amount"))));
 
         return ResponseEntity.ok(page.getContent());
     }

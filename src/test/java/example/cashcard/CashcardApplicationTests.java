@@ -7,6 +7,8 @@ import org.junit.jupiter.api.ClassOrderer.ClassName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestClassOrder;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -28,7 +30,11 @@ class CashcardApplicationTests {
 
         @Test
         void shouldReturnACashCardWhenDataIsSaved() {
-            var response = restClient.get().uri("/cashcards/{id}", "99").exchange();
+            var response = restClient
+                    .get()
+                    .uri("/cashcards/{id}", "99")
+                    .headers(headers -> headers.setBasicAuth("sarah1", "abc123"))
+                    .exchange();
 
             response.expectStatus().isOk();
             response.expectBody(CashCard.class).value(cashCard -> {
@@ -40,10 +46,48 @@ class CashcardApplicationTests {
 
         @Test
         void shouldNotReturnACashCardWithAnUnknownId() {
-            var response = restClient.get().uri("/cashcards/1000").exchange();
+            var response = restClient
+                    .get()
+                    .uri("/cashcards/1000")
+                    .headers(headers -> headers.setBasicAuth("sarah1", "abc123"))
+                    .exchange();
 
             response.expectStatus().isNotFound();
             response.expectBody().isEmpty();
+        }
+
+        @ParameterizedTest(name = "{0} / {1} should be unauthorized")
+        @CsvSource({"BAD-USER, abc123", "sarah1,   BAD-PASSWORD", "BAD-USER, BAD-PASSWORD"})
+        void shouldNotReturnACashCardWhenUsingBadCredentials(String username, String password) {
+            var response = restClient
+                    .get()
+                    .uri("/cashcards/99")
+                    .headers(headers -> headers.setBasicAuth(username, password))
+                    .exchange();
+
+            response.expectStatus().isUnauthorized();
+        }
+
+        @Test
+        void shouldRejectUsersWhoAreNotCardOwners() {
+            var response = restClient
+                    .get()
+                    .uri("/cashcards/99")
+                    .headers(headers -> headers.setBasicAuth("hank-owns-no-cards", "qrs456"))
+                    .exchange();
+
+            response.expectStatus().isForbidden();
+        }
+
+        @Test
+        void shouldNotAllowAccessToCashCardsTheyDoNotOwn() {
+            var response = restClient
+                    .get()
+                    .uri("/cashcards/102")
+                    .headers(headers -> headers.setBasicAuth("sarah1", "abc123"))
+                    .exchange();
+
+            response.expectStatus().isNotFound();
         }
     }
 
@@ -53,8 +97,13 @@ class CashcardApplicationTests {
         @Test
         @DirtiesContext
         void shouldCreateANewCashCard() {
-            var cashcard = new CashCard(null, 250.);
-            var response = restClient.post().uri("/cashcards/").body(cashcard).exchange();
+            var cashcard = new CashCard(null, 250., null);
+            var response = restClient
+                    .post()
+                    .uri("/cashcards")
+                    .headers(headers -> headers.setBasicAuth("sarah1", "abc123"))
+                    .body(cashcard)
+                    .exchange();
 
             response.expectStatus().isCreated();
             var locationOfNewCashCard =
@@ -64,7 +113,12 @@ class CashcardApplicationTests {
         }
 
         private void validate(URI locationOfNewCashCard) {
-            var response = restClient.get().uri(locationOfNewCashCard).exchange();
+            var response = restClient
+                    .get()
+                    .uri(locationOfNewCashCard)
+                    .headers(headers -> headers.setBasicAuth("sarah1", "abc123"))
+                    .exchange();
+
             response.expectStatus().isOk();
             response.expectBody(CashCard.class).value(cashCard -> {
                 assertThat(cashCard).isNotNull();
@@ -79,7 +133,11 @@ class CashcardApplicationTests {
 
         @Test
         void shouldReturnAllCashCardsWhenListIsRequested() {
-            var response = restClient.get().uri("/cashcards").exchange();
+            var response = restClient
+                    .get()
+                    .uri("/cashcards")
+                    .headers(headers -> headers.setBasicAuth("sarah1", "abc123"))
+                    .exchange();
 
             response.expectStatus().isOk();
             response.expectBody(CashCard[].class).value(cashCards -> {
@@ -97,7 +155,11 @@ class CashcardApplicationTests {
 
         @Test
         void shouldReturnAPageOfCashCards() {
-            var response = restClient.get().uri("/cashcards?page=0&size=1").exchange();
+            var response = restClient
+                    .get()
+                    .uri("/cashcards?page=0&size=1")
+                    .headers(headers -> headers.setBasicAuth("sarah1", "abc123"))
+                    .exchange();
 
             response.expectStatus().isOk();
             response.expectBody(CashCard[].class).value(cashCards -> {
@@ -111,6 +173,7 @@ class CashcardApplicationTests {
             var response = restClient
                     .get()
                     .uri("/cashcards?page=0&size=1&sort=amount,desc")
+                    .headers(headers -> headers.setBasicAuth("sarah1", "abc123"))
                     .exchange();
 
             response.expectBody(CashCard[].class).value(cashCards -> {
@@ -122,7 +185,11 @@ class CashcardApplicationTests {
 
         @Test
         void shouldReturnASortedPageOfCashCardsWithNoParametersAndUseDefaultValues() {
-            var response = restClient.get().uri("/cashcards").exchange();
+            var response = restClient
+                    .get()
+                    .uri("/cashcards")
+                    .headers(headers -> headers.setBasicAuth("sarah1", "abc123"))
+                    .exchange();
 
             response.expectBody(CashCard[].class).value(cashCards -> {
                 assertThat(cashCards).isNotNull();
