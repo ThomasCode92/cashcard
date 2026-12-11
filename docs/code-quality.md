@@ -47,18 +47,6 @@ export SONAR_TOKEN=your-sonarqube-token   # for bash / zsh
 set -gx SONAR_TOKEN your-sonarqube-token  # for fish
 ```
 
-Or, use an untracked `.secrets` file to keep the token out of Git.
-
-```shell
-cp .secrets.example .secrets  # add your token
-
-# in bash / zsh
-set -a; . ./.secrets; set +a
-
-# in fish
-set -gx SONAR_TOKEN (string split -m1 "=" < .secrets)[2]
-```
-
 #### Host URL Configuration
 
 The SonarQube server URL needs to be configured in the global
@@ -77,13 +65,52 @@ The project key and display name are configured per project in `build.gradle`:
 
 ```groovy
 sonar {
-	properties {
-		property 'sonar.projectKey', 'cashcard'
-		property 'sonar.projectName', 'Cashcard'
-	}
+    properties {
+        property 'sonar.projectKey', 'cashcard'
+        property 'sonar.projectName', 'Cashcard'
+    }
 }
 ```
 
 ## ⚙️ Pipeline
 
-_coming soon_
+The [CI workflow](../.github/workflows/ci.yml) runs on pull requests and can
+also be started manually from the GitHub Actions tab.
+
+```mermaid
+flowchart LR
+    start["Pull request or manual run"] --> lint["Lint<br/>Spotless formatting check"]
+    start --> test["Test<br />Run tests and coverage"]
+    test -->|Compiled classes and coverage| sonar["SonarQube<br />Analysis and quality gate"]
+    lint -->|Passed| build["Build application"]
+    sonar -->|Quality gate passed| build
+```
+
+### SonarQube CI Configuration
+
+In the repository's **Settings → Secrets and variables → Actions**, configure:
+
+| Type   | Name             | Description                                                                                                                                               |
+|--------|------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Secret | `SONAR_TOKEN`    | A SonarQube token with permission to analyze the `cashcard` project.                                                                                      |
+| Secret | `SONAR_HOST_URL` | The public URL of the self-hosted SonarQube server, for example `https://sonarqube.example.com`. The server must be reachable from GitHub-hosted runners. |
+
+### Test Pipeline Locally
+
+To test the pipeline locally, install [act](https://github.com/nektos/act)
+and start Docker. Run the following commands from the repository root.
+
+```shell
+export DOCKER_HOST=$(docker context inspect --format '{{.Endpoints.docker.Host}}')
+act pull_request \
+  --network bridge \
+  --secret-file .secrets \
+  --artifact-server-path $PWD/.artifacts
+```
+
+#### Using Docker Desktop
+
+The `--network bridge` is only needed when using Docker Desktop. Although Docker
+defaults to bridge networking, act defaults to host networking.
+`--network bridge` overrides act's default so Docker Desktop containers can
+reach act's artifact server on the host's network address.
