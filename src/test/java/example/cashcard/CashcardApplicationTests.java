@@ -201,4 +201,63 @@ class CashcardApplicationTests {
             });
         }
     }
+
+    @Nested
+    class UpdateCashCard {
+
+        @Test
+        @DirtiesContext
+        void shouldUpdateAnExistingCashCard() {
+            var cashCardUpdate = new CashCard(null, 19.99, null);
+            var response = restClient
+                    .put()
+                    .uri("/cashcards/{id}", "99")
+                    .headers(headers -> headers.setBasicAuth("sarah1", "abc123"))
+                    .body(cashCardUpdate)
+                    .exchange();
+
+            response.expectStatus().isNoContent();
+            validateUpdate();
+        }
+
+        private void validateUpdate() {
+            var response = restClient
+                    .get()
+                    .uri("/cashcards/{id}", "99")
+                    .headers(headers -> headers.setBasicAuth("sarah1", "abc123"))
+                    .exchange();
+
+            response.expectBody(CashCard.class).value(cashCard -> {
+                assertThat(cashCard).isNotNull();
+                assertThat(cashCard.id()).isEqualTo(99);
+                assertThat(cashCard.amount()).isEqualTo(19.99);
+            });
+        }
+
+        @Test
+        void shouldNotUpdateACashCardThatDoesNotExist() {
+            var unknownCashCard = new CashCard(null, 19.99, null);
+            var response = restClient
+                    .put()
+                    .uri("/cashcards/{id}", "99999")
+                    .headers(headers -> headers.setBasicAuth("sarah1", "abc123"))
+                    .body(unknownCashCard)
+                    .exchange();
+
+            response.expectStatus().isNotFound();
+        }
+
+        @Test
+        void shouldNotUpdateACashCardThatIsOwnedBySomeoneElse() {
+            var kumarsCard = new CashCard(null, 333.33, null);
+            var response = restClient
+                    .put()
+                    .uri("/cashcards/{id}", "102")
+                    .headers(headers -> headers.setBasicAuth("sarah1", "abc123"))
+                    .body(kumarsCard)
+                    .exchange();
+
+            response.expectStatus().isNotFound();
+        }
+    }
 }

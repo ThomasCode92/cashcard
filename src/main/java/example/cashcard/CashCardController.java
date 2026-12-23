@@ -23,9 +23,13 @@ class CashCardController {
 
     @GetMapping("/{requestedId}")
     ResponseEntity<CashCard> findById(@PathVariable Long requestedId, Principal principal) {
-        var cashCard = cashCardRepository.findByIdAndOwner(requestedId, principal.getName());
+        var cashCard = findCashCard(requestedId, principal);
         if (cashCard == null) return ResponseEntity.notFound().build();
         return ResponseEntity.ok(cashCard);
+    }
+
+    private CashCard findCashCard(Long requestedId, Principal principal) {
+        return cashCardRepository.findByIdAndOwner(requestedId, principal.getName());
     }
 
     @PostMapping()
@@ -52,5 +56,19 @@ class CashCardController {
                         pageable.getSortOr(Sort.by(ASC, "amount"))));
 
         return ResponseEntity.ok(page.getContent());
+    }
+
+    @PutMapping("/{requestedId}")
+    ResponseEntity<Void> update(
+            @PathVariable Long requestedId,
+            @RequestBody CashCard cashCardUpdate,
+            Principal principal) {
+        var cashCard = findCashCard(requestedId, principal);
+        if (cashCard == null) return ResponseEntity.notFound().build();
+
+        var updatedCashCard =
+                new CashCard(cashCard.id(), cashCardUpdate.amount(), principal.getName());
+        cashCardRepository.save(updatedCashCard);
+        return ResponseEntity.noContent().build();
     }
 }
