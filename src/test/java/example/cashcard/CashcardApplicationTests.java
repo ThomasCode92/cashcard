@@ -260,4 +260,63 @@ class CashcardApplicationTests {
             response.expectStatus().isNotFound();
         }
     }
+
+    @Nested
+    class DeleteCashCard {
+
+        @Test
+        void shouldDeleteAnExistingCashCard() {
+            var response = restClient
+                    .delete()
+                    .uri("/cashcards/{id}", "99")
+                    .headers(headers -> headers.setBasicAuth("sarah1", "abc123"))
+                    .exchange();
+
+            response.expectStatus().isNoContent();
+            validateDelete();
+        }
+
+        private void validateDelete() {
+            var response = restClient
+                    .get()
+                    .uri("/cashcards/{id}", "99")
+                    .headers(headers -> headers.setBasicAuth("sarah1", "abc123"))
+                    .exchange();
+
+            response.expectStatus().isNotFound();
+        }
+
+        @Test
+        void shouldNotDeleteACashCardThatDoesNotExist() {
+            var response = restClient
+                    .delete()
+                    .uri("/cashcards/{id}", "99999")
+                    .headers(headers -> headers.setBasicAuth("sarah1", "abc123"))
+                    .exchange();
+
+            response.expectStatus().isNotFound();
+        }
+
+        @Test
+        void shouldNotAllowDeletionOfCashCardsTheyDoNotOwn() {
+            var response = restClient
+                    .delete()
+                    .uri("/cashcards/{id}", "102") // Kumar's card
+                    .headers(headers -> headers.setBasicAuth("sarah1", "abc123"))
+                    .exchange();
+
+            response.expectStatus().isNotFound();
+            validateNotDeleted();
+        }
+
+        private void validateNotDeleted() {
+            var response = restClient
+                    .get()
+                    .uri("/cashcards/{id}", "102")
+                    .headers(headers -> headers.setBasicAuth("kumar2", "xyz789"))
+                    .exchange();
+
+            response.expectStatus().isOk();
+        }
+    }
 }
